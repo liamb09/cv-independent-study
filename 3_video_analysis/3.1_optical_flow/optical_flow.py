@@ -1,6 +1,20 @@
 import numpy as np
 import math
 from PIL import Image
+import cv2
+
+sobel = (
+    np.array([
+        [-1, 0, 1],
+        [-2, 0, 2],
+        [-1, 0, 1]
+    ]),
+    np.array([
+        [1, 2, 1],
+        [0, 0, 0],
+        [-1, -2, -1]
+    ])
+)
 
 def compress_frame (pixel_grid, factor):
     height, width = pixel_grid.shape
@@ -21,7 +35,54 @@ def compress_frame (pixel_grid, factor):
             new_grid[row//factor][col//factor] = sum / num_pixels
     return new_grid
 
-def lucas_kanade (frame1, frame2, initial_compression_factor=32):
+def gaussian (pixel_grid, sigma):
+    kernel_size = 2 * math.ceil(3*sigma) + 1
+    variance = sigma ** 2
+
+    hor_kernel = np.array([[0 for i in range(kernel_size)]]).astype(float)
+    ver_kernel = np.array([[0] for i in range(kernel_size)]).astype(float)
+
+    for i in range(kernel_size):
+        val = math.e ** (-0.5 * ((i - math.floor(kernel_size/2))**2) / variance)
+        hor_kernel[0][i] = val / (2 * math.pi * variance)
+        ver_kernel[i][0] = val
+
+    # print(hor_kernel, "\n", ver_kernel)
+    
+    blurred = cv2.filter2D(pixel_grid, -1, hor_kernel)
+    blurred = cv2.filter2D(blurred, -1, ver_kernel)
+
+    return blurred
+
+def display_normal_flow (I_x, I_y, compression_factor):
+    normal_flow = np.zeros((I_x.shape[0]*compression_factor, I_x.shape[1]*compression_factor))
+    mag_max = math.sqrt(np.max(I_x)**2 + np.max(I_y)**2)
+    for row in range(len(I_x)):
+        for col in range(len(I_x[0])):
+            if abs(I_x[row][col]) < 0.000001 and abs(I_y[row][col]) < 0.000001:
+                continue
+            center = (int(compression_factor*(col + 0.5)), int(compression_factor*(row + 0.5)))
+            grad_mag = math.sqrt(I_x[row][col]**2 + I_y[row][col]**2)
+            # gradient = (I_x[row][col]/grad_mag*10, I_y[row][col]/grad_mag*10)
+            gradient = (I_x[row][col]/2, I_y[row][col]/2)
+            cv2.line(normal_flow, center, (int(center[0] + gradient[0]), int(center[1] + gradient[1])), 255*grad_mag/mag_max, 2)
+            cv2.line(normal_flow,
+                (int(center[0] + gradient[0]), int(center[1] + gradient[1])),
+                (int(center[0] + gradient[0]*0.7 - gradient[1]*0.2), int(center[1] + gradient[1]*0.7 + gradient[0]*0.2)),
+                255*grad_mag/mag_max, 2
+            )
+            cv2.line(normal_flow,
+                (int(center[0] + gradient[0]), int(center[1] + gradient[1])),
+                (int(center[0] + gradient[0]*0.7 + gradient[1]*0.2), int(center[1] + gradient[1]*0.7 - gradient[0]*0.2)),
+                255*grad_mag/mag_max, 2
+            )
+            # print(center)
+            # print((int(gradient[0]), int(gradient[1])))
+            # print(center, "->", (int(center[0] + gradient[0]), int(center[1] + gradient[1])))
+    # print(normal_flow.shape)
+    Image.fromarray(normal_flow.astype(np.uint8)).save("normal_flow.png")
+
+def lucas_kanade (frame1, frame2, dt, initial_compression_factor=32, window_size=5):
     # initial_compression_factor is the factor by which to compress the frames for the first pass
     frame1_compressed = compress_frame(frame1, initial_compression_factor)
     newimg = Image.fromarray(frame1_compressed.astype(np.uint8))
@@ -29,3 +90,13 @@ def lucas_kanade (frame1, frame2, initial_compression_factor=32):
     frame2_compressed = compress_frame(frame2, initial_compression_factor)
     newimg = Image.fromarray(frame2_compressed.astype(np.uint8))
     newimg.save("compressed_frame2.bmp")
+
+    sigma = 5
+    smoothed1 = gaussian(frame1_compressed, sigma)
+    smoothed2 = gaussian(frame2_compressed, sigma)
+
+    I_x = cv2.filter2D(smoothed1, cv2.CV_64F, sobel[0])
+    I_y = cv2.filter2D(smoothed1, cv2.CV_64F, sobel[1])
+    I_t = (smoothed2 - smoothed1)/dt
+
+    display_normal_flow(I_x, I_y, initial_compression_factor)
