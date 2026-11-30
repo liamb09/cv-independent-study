@@ -11,6 +11,6 @@ else:
 
 
 frame_interval = 0.02
-frames = video_io.extract_greyscale_frames(src_path, frame_interval, 0.2, 2)
+frames = video_io.extract_greyscale_frames(src_path, frame_interval, 0.25, 2)
 video_io.write_video(dest_path, frames, 1)
-optical_flow.lucas_kanade(frames[0], frames[1], frame_interval)
+optical_flow.lucas_kanade(frames[0], frames[1], frame_interval, 16)

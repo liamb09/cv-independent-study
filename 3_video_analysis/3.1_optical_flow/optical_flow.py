@@ -57,6 +57,7 @@ def gaussian (pixel_grid, sigma):
 def display_normal_flow (I_x, I_y, compression_factor):
     normal_flow = np.zeros((I_x.shape[0]*compression_factor, I_x.shape[1]*compression_factor))
     mag_max = math.sqrt(np.max(I_x)**2 + np.max(I_y)**2)
+    width = 1
     for row in range(len(I_x)):
         for col in range(len(I_x[0])):
             if abs(I_x[row][col]) < 0.000001 and abs(I_y[row][col]) < 0.000001:
@@ -65,16 +66,16 @@ def display_normal_flow (I_x, I_y, compression_factor):
             grad_mag = math.sqrt(I_x[row][col]**2 + I_y[row][col]**2)
             # gradient = (I_x[row][col]/grad_mag*10, I_y[row][col]/grad_mag*10)
             gradient = (I_x[row][col]/2, I_y[row][col]/2)
-            cv2.line(normal_flow, center, (int(center[0] + gradient[0]), int(center[1] + gradient[1])), 255*grad_mag/mag_max, 2)
+            cv2.line(normal_flow, center, (int(center[0] + gradient[0]), int(center[1] + gradient[1])), 255*grad_mag/mag_max, width)
             cv2.line(normal_flow,
                 (int(center[0] + gradient[0]), int(center[1] + gradient[1])),
                 (int(center[0] + gradient[0]*0.7 - gradient[1]*0.2), int(center[1] + gradient[1]*0.7 + gradient[0]*0.2)),
-                255*grad_mag/mag_max, 2
+                255*grad_mag/mag_max, width
             )
             cv2.line(normal_flow,
                 (int(center[0] + gradient[0]), int(center[1] + gradient[1])),
                 (int(center[0] + gradient[0]*0.7 + gradient[1]*0.2), int(center[1] + gradient[1]*0.7 - gradient[0]*0.2)),
-                255*grad_mag/mag_max, 2
+                255*grad_mag/mag_max, width
             )
             # print(center)
             # print((int(gradient[0]), int(gradient[1])))
@@ -86,17 +87,29 @@ def lucas_kanade (frame1, frame2, dt, initial_compression_factor=32, window_size
     # initial_compression_factor is the factor by which to compress the frames for the first pass
     frame1_compressed = compress_frame(frame1, initial_compression_factor)
     newimg = Image.fromarray(frame1_compressed.astype(np.uint8))
-    newimg.save("compressed_frame1.bmp")
+    newimg.save("compressed_frame1.png")
     frame2_compressed = compress_frame(frame2, initial_compression_factor)
     newimg = Image.fromarray(frame2_compressed.astype(np.uint8))
-    newimg.save("compressed_frame2.bmp")
+    newimg.save("compressed_frame2.png")
+
+    # frame1_compressed = frame1
+    # frame2_compressed = frame2
 
     sigma = 5
     smoothed1 = gaussian(frame1_compressed, sigma)
     smoothed2 = gaussian(frame2_compressed, sigma)
+    # Image.fromarray(smoothed1.astype(np.uint8)).save("compressed_frame1.png")
+    # Image.fromarray(smoothed2.astype(np.uint8)).save("compressed_frame2.png")
 
-    I_x = cv2.filter2D(smoothed1, cv2.CV_64F, sobel[0])
-    I_y = cv2.filter2D(smoothed1, cv2.CV_64F, sobel[1])
+    I_x = cv2.filter2D(smoothed1, -1, sobel[0])
+    I_y = cv2.filter2D(smoothed1, -1, sobel[1])
     I_t = (smoothed2 - smoothed1)/dt
+    I_x = (I_x - np.min(I_x)) / (np.max(I_x) - np.min(I_x))*255
+    I_y = (I_y - np.min(I_y)) / (np.max(I_y) - np.min(I_y))*255
+    I_t = (I_t - np.min(I_t)) / (np.max(I_t) - np.min(I_t))*255
+
+    Image.fromarray(I_x.astype(np.uint8)).save("ix.png")
+    Image.fromarray(I_y.astype(np.uint8)).save("iy.png")
+    Image.fromarray(I_t.astype(np.uint8)).save("it.png")
 
     display_normal_flow(I_x, I_y, initial_compression_factor)
