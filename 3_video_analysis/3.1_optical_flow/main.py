@@ -15,5 +15,5 @@ else:
 # test1.mp4        1               0.25  2
 frame_interval = 0.02
 frames = video_io.extract_greyscale_frames(src_path, frame_interval, 0.25, 2)
-video_io.write_video(dest_path, frames, 1)
+video_io.write_video(dest_path, frames, 16)
 optical_flow.lucas_kanade(frames[0], frames[1], frame_interval, 16)

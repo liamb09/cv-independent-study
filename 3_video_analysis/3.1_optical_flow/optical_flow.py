@@ -96,17 +96,13 @@ def display_normal_flow (I_x, I_y, I_t, compression_factor):
 def lucas_kanade (frame1, frame2, dt, initial_compression_factor=32, window_size=5):
     # initial_compression_factor is the factor by which to compress the frames for the first pass
     frame1_compressed = compress_frame(frame1, initial_compression_factor)
-    newimg = Image.fromarray(frame1.astype(np.uint8))
-    newimg.save("compressed_frame1.png")
     frame2_compressed = compress_frame(frame2, initial_compression_factor)
-    newimg = Image.fromarray(frame2.astype(np.uint8))
-    newimg.save("compressed_frame2.png")
 
     sigma = 5
     smoothed1 = gaussian(frame1_compressed, sigma)
     smoothed2 = gaussian(frame2_compressed, sigma)
-    # Image.fromarray(smoothed1.astype(np.uint8)).save("compressed_frame1.png")
-    # Image.fromarray(smoothed2.astype(np.uint8)).save("compressed_frame2.png")
+    Image.fromarray(smoothed1.astype(np.uint8)).save("compressed_frame1.png")
+    Image.fromarray(smoothed2.astype(np.uint8)).save("compressed_frame2.png")
 
     I_x = cv2.filter2D(smoothed1, -1, sobel[0])
     I_y = cv2.filter2D(smoothed1, -1, sobel[1])
@@ -117,6 +113,17 @@ def lucas_kanade (frame1, frame2, dt, initial_compression_factor=32, window_size
     I_x = (I_x - np.min(I_x)) / (np.max(I_x) - np.min(I_x))*255
     I_y = (I_y - np.min(I_y)) / (np.max(I_y) - np.min(I_y))*255
     I_t = (I_t - np.min(I_t)) / (np.max(I_t) - np.min(I_t))*255
+    height, width = I_x.shape
+
+    for row in range(len(I_x)):
+        for col in range(len(I_x[0])):
+            A = np.zeros((window_size**2, 2))
+            B = np.zeros((window_size**2,))
+
+            for win_r in range(-(window_size//2), window_size//2+1):
+                for win_c in range(-(window_size//2), window_size//2+1):
+                    if 0 <= row + win_r < len(I_x) and 0 <= col + win_c < len(I_x[0]):
+                        pass
 
     Image.fromarray(I_x.astype(np.uint8)).save("ix.png")
     Image.fromarray(I_y.astype(np.uint8)).save("iy.png")
